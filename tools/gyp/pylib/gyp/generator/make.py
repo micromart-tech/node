@@ -221,10 +221,14 @@ cmd_solink_module = $(LINK.$(TOOLSET)) -bundle $(GYP_LDFLAGS) $(LDFLAGS.$(TOOLSE
 
 LINK_COMMANDS_ANDROID = """\
 quiet_cmd_alink = AR($(TOOLSET)) $@
+quiet_cmd_alink_host = AR($(TOOLSET)) $@
 cmd_alink = rm -f $@ && $(AR.$(TOOLSET)) crs $@ $(filter %.o,$^)
+cmd_alink_host = rm -f $@ && $(AR.$(TOOLSET)) crs $@ $(filter %.o,$^)
 
 quiet_cmd_alink_thin = AR($(TOOLSET)) $@
+quiet_cmd_alink_thin_host = AR($(TOOLSET)) $@
 cmd_alink_thin = rm -f $@ && $(AR.$(TOOLSET)) crsT $@ $(filter %.o,$^)
+cmd_alink_thin_host = rm -f $@ && $(AR.$(TOOLSET)) crs $@ $(filter %.o,$^)
 
 # Note: this does not handle spaces in paths
 define xargs
@@ -239,16 +243,28 @@ endef
 
 OBJ_FILE_LIST := ar-file-list
 
+# For Darwin host builds, pass object files directly to ar.
+# For target builds (Android), create file list via printf.
 define create_archive
-        rm -f $(1) $(1).$(OBJ_FILE_LIST); mkdir -p `dirname $(1)`
-        $(call write-to-file,$(1).$(OBJ_FILE_LIST),$(filter %.o,$(2)))
-        $(AR.$(TOOLSET)) crs $(1) @$(1).$(OBJ_FILE_LIST)
+        @mkdir -p `dirname $(1)`
+        @rm -f $(1) $(1).$(OBJ_FILE_LIST)
+        @if [ "$(TOOLSET)" = "host" ] && [ "`uname -s`" = "Darwin" ]; then \
+          $(AR.$(TOOLSET)) crs $(1) $(filter %.o,$(2)); \
+        else \
+          printf "%s\\n" $(filter %.o,$(2)) > $(1).$(OBJ_FILE_LIST); \
+          $(AR.$(TOOLSET)) crs $(1) @$(1).$(OBJ_FILE_LIST); \
+        fi
 endef
 
 define create_thin_archive
-        rm -f $(1) $(OBJ_FILE_LIST); mkdir -p `dirname $(1)`
-        $(call write-to-file,$(1).$(OBJ_FILE_LIST),$(filter %.o,$(2)))
-        $(AR.$(TOOLSET)) crsT $(1) @$(1).$(OBJ_FILE_LIST)
+        @mkdir -p `dirname $(1)`
+        @rm -f $(1) $(1).$(OBJ_FILE_LIST)
+        @if [ "$(TOOLSET)" = "host" ] && [ "`uname -s`" = "Darwin" ]; then \
+          $(AR.$(TOOLSET)) crs $(1) $(filter %.o,$(2)); \
+        else \
+          printf "%s\\n" $(filter %.o,$(2)) > $(1).$(OBJ_FILE_LIST); \
+          $(AR.$(TOOLSET)) crsT $(1) @$(1).$(OBJ_FILE_LIST); \
+        fi
 endef
 
 # Due to circular dependencies between libraries :(, we wrap the
@@ -257,7 +273,7 @@ endef
 quiet_cmd_link = LINK($(TOOLSET)) $@
 quiet_cmd_link_host = LINK($(TOOLSET)) $@
 cmd_link = $(LINK.$(TOOLSET)) $(GYP_LDFLAGS) $(LDFLAGS.$(TOOLSET)) -o $@ -Wl,--start-group $(LD_INPUTS) -Wl,--end-group $(LIBS)
-cmd_link_host = $(LINK.$(TOOLSET)) $(GYP_LDFLAGS) $(LDFLAGS.$(TOOLSET)) -o $@ -Wl,--start-group $(LD_INPUTS) -Wl,--end-group $(LIBS)
+cmd_link_host = $(if $(filter Darwin,$(shell uname -s)),$(LINK.$(TOOLSET)) $(GYP_LDFLAGS) $(LDFLAGS.$(TOOLSET)) -o $@ $(LD_INPUTS) $(LIBS),$(LINK.$(TOOLSET)) $(GYP_LDFLAGS) $(LDFLAGS.$(TOOLSET)) -o $@ -Wl,--start-group $(LD_INPUTS) -Wl,--end-group $(LIBS))
 
 # Other shared-object link notes:
 # - Set SONAME to the library filename so our binaries don't reference
@@ -378,7 +394,7 @@ CXX.target ?= %(CXX.target)s
 CXXFLAGS.target ?= $(CPPFLAGS) $(CXXFLAGS)
 LINK.target ?= %(LINK.target)s
 LDFLAGS.target ?= $(LDFLAGS)
-AR.target ?= $(AR)
+AR.target ?= %(AR.target)s
 PLI.target ?= %(PLI.target)s
 
 # C++ apps need to be linked with g++.
@@ -2453,7 +2469,7 @@ def GenerateOutput(target_list, target_dicts, data, params):
         "copy_archive_args": copy_archive_arguments,
         "makedep_args": makedep_arguments,
         "CC.target": GetEnvironFallback(("CC_target", "CC"), "$(CC)"),
-        "AR.target": GetEnvironFallback(("AR_target", "AR"), "$(AR)"),
+        "AR.target": GetEnvironFallback(("AR_target", "AR"), "llvm-ar"),
         "CXX.target": GetEnvironFallback(("CXX_target", "CXX"), "$(CXX)"),
         "LINK.target": GetEnvironFallback(("LINK_target", "LINK"), "$(LINK)"),
         "PLI.target": GetEnvironFallback(("PLI_target", "PLI"), "pli"),

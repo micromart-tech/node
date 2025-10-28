@@ -55,7 +55,7 @@ else:
 print("\033[92mInfo: \033[0m" + "Configuring for " + DEST_CPU + "...")
 
 if platform.system() == "Darwin":
-    host_os = "darwin"
+    host_os = "mac"
     toolchain_path = android_ndk_path + "/toolchains/llvm/prebuilt/darwin-x86_64"
 
 elif platform.system() == "Linux":
@@ -63,8 +63,23 @@ elif platform.system() == "Linux":
     toolchain_path = android_ndk_path + "/toolchains/llvm/prebuilt/linux-x86_64"
 
 os.environ['PATH'] += os.pathsep + toolchain_path + "/bin"
-os.environ['CC'] = toolchain_path + "/bin/" + TOOLCHAIN_PREFIX + android_sdk_version + "-" +  "clang"
-os.environ['CXX'] = toolchain_path + "/bin/" + TOOLCHAIN_PREFIX + android_sdk_version + "-" + "clang++"
+CC_target = toolchain_path + "/bin/" + TOOLCHAIN_PREFIX + android_sdk_version + "-" +  "clang"
+CXX_target = toolchain_path + "/bin/" + TOOLCHAIN_PREFIX + android_sdk_version + "-" + "clang++"
+AR_target = toolchain_path + "/bin/llvm-ar"
+os.environ['CC_target'] = CC_target
+os.environ['CXX_target'] = CXX_target
+os.environ['LINK_target'] = CXX_target
+os.environ['AR_target'] = AR_target
+
+# Set host compilers explicitly
+if platform.system() == "Darwin":
+    os.environ['CC_host'] = "clang"
+    os.environ['CXX_host'] = "clang++"
+    os.environ['LINK_host'] = "clang++"
+elif platform.system() == "Linux":
+    os.environ['CC_host'] = "gcc"
+    os.environ['CXX_host'] = "g++"
+    os.environ['LINK_host'] = "g++"
 
 GYP_DEFINES = "target_arch=" + arch
 GYP_DEFINES += " v8_target_arch=" + arch
@@ -74,4 +89,11 @@ GYP_DEFINES += " android_ndk_path=" + android_ndk_path
 os.environ['GYP_DEFINES'] = GYP_DEFINES
 
 if os.path.exists("./configure"):
-    os.system("./configure --dest-cpu=" + DEST_CPU + " --dest-os=android --openssl-no-asm --cross-compiling")
+    configure_cmd = (
+        "AR_target=" + AR_target + " "
+        "CC_target=" + CC_target + " "
+        "CXX_target=" + CXX_target + " "
+        "LINK_target=" + CXX_target + " "
+        "./configure --dest-cpu=" + DEST_CPU + " --dest-os=android --openssl-no-asm --cross-compiling --shared"
+    )
+    os.system(configure_cmd)

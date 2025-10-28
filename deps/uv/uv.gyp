@@ -250,8 +250,18 @@
             }],
           ],
         }],
-        [ 'OS in "linux mac ios android zos"', {
+        [ 'OS in "linux mac ios zos"', {
           'sources': [ 'src/unix/proctitle.c' ],
+        }],
+        [ 'OS=="android"', {
+          'target_conditions': [
+            ['_toolset=="target"', {
+              'sources': [ 'src/unix/proctitle.c' ],
+            }],
+            ['_toolset=="host" and host_os in "mac linux"', {
+              'sources': [ 'src/unix/proctitle.c' ],
+            }],
+          ],
         }],
         [ 'OS != "zos"', {
           'cflags': [
@@ -284,14 +294,41 @@
           },
         }],
         [ 'OS=="android"', {
-          'defines': [
-            '_GNU_SOURCE',
-          ],
-          'sources': [
-            '<@(uv_sources_android)',
+          'target_conditions': [
+            ['_toolset=="target"', {
+              'defines': [
+                '_GNU_SOURCE',
+              ],
+              'sources': [
+                '<@(uv_sources_android)',
+              ],
+            }],
+            ['_toolset=="host" and host_os=="mac"', {
+              'sources': [
+                '<@(uv_sources_apple)',
+                '<@(uv_sources_bsd_common)',
+              ],
+              'defines': [
+                '_DARWIN_USE_64_BIT_INODE=1',
+                '_DARWIN_UNLIMITED_SELECT=1',
+              ]
+            }],
+            ['_toolset=="host" and host_os=="linux"', {
+              'defines': [ '_GNU_SOURCE' ],
+              'sources': [
+                '<@(uv_sources_linux)',
+              ],
+            }],
           ],
           'link_settings': {
-            'libraries': [ '-ldl' ],
+            'target_conditions': [
+              ['_toolset=="target"', {
+                'libraries': [ '-ldl' ],
+              }],
+              ['_toolset=="host" and host_os=="linux"', {
+                'libraries': [ '-ldl', '-lrt' ],
+              }],
+            ],
           },
         }],
         [ 'OS=="solaris"', {

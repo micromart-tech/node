@@ -980,7 +980,7 @@
             ['v8_enable_webassembly==1', {
               'conditions': [
                 ['OS=="mac" or OS=="ios" or '
-                 '(_toolset=="host" and host_arch=="x64" and (host_os=="linux" or host_os=="mac"))', {
+                 '(_toolset=="host" and (host_arch=="x64" or host_arch=="arm64") and (host_os=="linux" or host_os=="mac"))', {
                   'sources': [
                     '<(V8_ROOT)/src/trap-handler/handler-inside-posix.cc',
                     '<(V8_ROOT)/src/trap-handler/handler-outside-posix.cc',
@@ -1268,12 +1268,19 @@
             ],
           },
           'target_conditions': [
-            ['_toolset=="host"', {
+            ['_toolset=="host" and host_os=="mac"', {
+              'sources': [
+                '<(V8_ROOT)/src/base/debug/stack_trace_posix.cc',
+                '<(V8_ROOT)/src/base/platform/platform-darwin.cc',
+              ],
+            }],
+            ['_toolset=="host" and host_os=="linux"', {
               'sources': [
                 '<(V8_ROOT)/src/base/debug/stack_trace_posix.cc',
                 '<(V8_ROOT)/src/base/platform/platform-linux.cc',
               ],
-            }, {
+            }],
+            ['_toolset=="target"', {
               'sources': [
                 '<(V8_ROOT)/src/base/debug/stack_trace_android.cc',
                 '<(V8_ROOT)/src/base/platform/platform-linux.cc',

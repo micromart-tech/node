@@ -67,6 +67,12 @@
                 ['OS!="win" and clang==0', {
                   'cflags': [ '-march=armv8-a+aes+crc' ],
                 }],
+                ['OS!="win" and clang==1', {
+                  'cflags': [ '-march=armv8-a+crc' ],
+                  'xcode_settings': {
+                    'OTHER_CFLAGS': [ '-march=armv8-a+crc' ],
+                  },
+                }],
                 ['OS=="android"', {
                   'defines': [ 'ARMV8_OS_ANDROID' ],
                 }],
@@ -196,8 +202,12 @@
                 'USE_FILE32API'
               ],
             }],
+            ['OS=="android" and arm_fpu=="neon"', {
+              # Disable SIMD for Android to avoid cpu-features dependency
+              'defines': [ 'CPU_NO_SIMD' ],
+            }],
             # Incorporate optimizations where possible.
-            ['(target_arch in "ia32 x64" and OS!="ios") or arm_fpu=="neon"', {
+            ['(target_arch in "ia32 x64" and OS!="ios") or (arm_fpu=="neon" and OS!="android")', {
               'dependencies': [ 'zlib_data_chunk_simd' ],
               'sources': [ '<(ZLIB_ROOT)/slide_hash_simd.h' ]
             }, {
@@ -218,7 +228,7 @@
                 }],
               ],
             }],
-            ['arm_fpu=="neon"', {
+            ['arm_fpu=="neon" and OS!="android"', {
               'defines': [
                 '__ARM_NEON__',
                 'DEFLATE_SLIDE_HASH_NEON',
